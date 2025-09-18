@@ -300,6 +300,7 @@ const StudentAttendance = ({ activeSession }: { activeSession: string | null }) 
             if (!res.ok) {
                 const errorData = await res.json();
                 throw new Error(errorData.details || 'Validation failed');
+
             }
 
             const result = await res.json();
