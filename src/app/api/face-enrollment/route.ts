@@ -34,18 +34,19 @@ export async function POST(request: Request) {
     const { faceEnrollmentHash } = enrollFaceSchema.parse(body);
 
     const usersCollection = await getUsersCollection();
-    const user = await usersCollection.findOne({ _id: new ObjectId(uid) });
+    const user = await usersCollection.findOne({ id: uid }); // Find user by Firebase UID ('id' field)
 
     if (!user) {
         return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
-
+    
     if (!user.consent?.face) {
         return NextResponse.json({ error: 'Face enrollment consent not given.' }, { status: 403 });
     }
     
+    const userObjectId = new ObjectId(user._id);
     const result = await usersCollection.updateOne(
-        { _id: new ObjectId(uid) },
+        { _id: userObjectId },
         { 
             $set: { 
                 faceEnrollmentHash: faceEnrollmentHash,

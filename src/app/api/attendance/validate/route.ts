@@ -118,7 +118,7 @@ function createRssiVector(readingsMap: Map<string, number>, apList: string[]): n
 }
 
 /**
- * Calculates the Euclidean distance between two RSSI vectors.
+* Calculates the Euclidean distance between two RSSI vectors.
  */
 function euclideanDistance(vec1: number[], vec2: number[]): number {
     let sum = 0;
@@ -192,7 +192,7 @@ export async function POST(request: Request) {
         
         const [classInfo, userInfo] = await Promise.all([
             classes.findOne({ _id: new ObjectId(payload.classId) }),
-            users.findOne({ _id: new ObjectId(uid) }),
+            users.findOne({ id: uid }), // Find user by Firebase UID ('id' field)
         ]);
 
         if (!classInfo) {
@@ -201,8 +201,12 @@ export async function POST(request: Request) {
          if (!userInfo) {
             return NextResponse.json({ error: 'User not found.' }, { status: 404 });
         }
-        if (payload.deviceHash && !userInfo.deviceHashes?.includes(payload.deviceHash)) {
-             await users.updateOne({_id: new ObjectId(uid)}, {$addToSet: {deviceHashes: payload.deviceHash}});
+        
+        if (payload.deviceHash && userInfo._id) {
+          const userObjectId = new ObjectId(userInfo._id);
+          if (!userInfo.deviceHashes?.includes(payload.deviceHash)) {
+              await users.updateOne({_id: userObjectId}, {$addToSet: {deviceHashes: payload.deviceHash}});
+          }
         }
 
         // --- Run all validations ---
@@ -215,7 +219,7 @@ export async function POST(request: Request) {
 
         // --- Create and Store Attestation ---
         const attendanceRecord = {
-            studentId: new ObjectId(uid),
+            studentId: userInfo._id, // Store user's MongoDB ObjectId
             classId: new ObjectId(payload.classId),
             timestamp: new Date(payload.timestamp),
             status: finalStatus,
