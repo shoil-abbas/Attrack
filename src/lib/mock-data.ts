@@ -3,6 +3,12 @@
 export type Student = {
   id: string;
   name: string;
+  consent?: {
+      face?: boolean;
+  };
+  faceEnrollmentHash?: string;
+  faceEnrollmentVersion?: number;
+  deviceHashes?: string[];
 };
 
 export type Teacher = {
@@ -47,7 +53,7 @@ export type AttendanceRecord = {
   class: Class;
   date: string;
   status: 'Present' | 'Absent' | 'Late';
-  method: 'QR' | 'Face' | 'Manual' | 'Bluetooth' | 'Geo' | 'WiFi';
+  method: 'QR' | 'Face' | 'Manual' | 'Bluetooth' | 'Geo' | 'WiFi' | 'Multi';
 };
 
 export type Task = {
@@ -69,11 +75,11 @@ export type FaceVerificationRequest = {
 }
 
 export const students: Student[] = [
-  { id: 's1', name: 'Akash Sarswat' },
-  { id: 's2', name: 'Mohd Anas' },
-  { id: 's3', name: 'Mohd Sohil Khan' },
-  { id: 's4', name: 'Arpita Yadav' },
-  { id: 's5', name: 'Md Kaif' },
+  { id: 's1', name: 'Akash Sarswat', consent: { face: true } },
+  { id: 's2', name: 'Mohd Anas', consent: { face: true } },
+  { id: 's3', name: 'Mohd Sohil Khan', consent: { face: false } },
+  { id: 's4', name: 'Arpita Yadav', consent: { face: true } },
+  { id: 's5', name: 'Md Kaif', consent: { face: true } },
 ];
 
 export const teachers: Teacher[] = [
