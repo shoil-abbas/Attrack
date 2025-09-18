@@ -1,6 +1,8 @@
+
 import { NextResponse } from 'next/server';
 import clientPromise from '@/lib/mongodb';
 import { students, teachers } from '@/lib/mock-data';
+import { z } from 'zod';
 
 export async function GET() {
   try {
@@ -25,4 +27,41 @@ export async function GET() {
     console.error(e);
     return NextResponse.json({ error: 'Error fetching users' }, { status: 500 });
   }
+}
+
+const addUserSchema = z.object({
+    name: z.string().min(2),
+    role: z.enum(["Student", "Teacher"]),
+});
+
+
+export async function POST(request: Request) {
+    try {
+        const body = await request.json();
+        const { name, role } = addUserSchema.parse(body);
+
+        const client = await clientPromise;
+        const db = client.db("attendance-app");
+        const usersCollection = db.collection('users');
+
+        const newUser = {
+            id: `${role.toLowerCase().charAt(0)}${Date.now()}`,
+            name,
+            role,
+        };
+
+        const result = await usersCollection.insertOne(newUser);
+
+        if (!result.acknowledged) {
+            throw new Error('Failed to insert user');
+        }
+
+        return NextResponse.json(newUser, { status: 201 });
+    } catch (e) {
+        if (e instanceof z.ZodError) {
+            return NextResponse.json({ error: 'Invalid input', details: e.errors }, { status: 400 });
+        }
+        console.error(e);
+        return NextResponse.json({ error: 'Error creating user' }, { status: 500 });
+    }
 }
