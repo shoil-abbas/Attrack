@@ -39,13 +39,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const savedRole = Cookies.get('userRole');
     if (savedRole && savedRole !== role) {
-      setRoleState(savedRole as Role);
+      setRole(savedRole as Role);
+    } else if (!savedRole) {
+      // If no role is saved, set the default
+      setRole('teacher');
     }
-    // Set the initial token if it's not already there
-    if (!Cookies.get('firebaseIdToken')) {
-        Cookies.set('firebaseIdToken', dummyTokens[role], { expires: 7 });
-    }
-  }, [role]);
+  }, []);
 
   const user = useMemo(() => {
     switch (role) {
