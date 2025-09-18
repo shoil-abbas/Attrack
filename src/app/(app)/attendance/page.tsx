@@ -57,7 +57,7 @@ const TeacherAttendance = ({
     setActiveSession 
 }: { 
     verifications: FaceVerificationRequest[], 
-    setVerifications: React.Dispatch<React.SetStateAction<FaceVerificationRequest[]>>,
+    setVerifications: React.Dispatch<React.SetStateAction<string | null>>,
     activeSession: string | null,
     setActiveSession: React.Dispatch<React.SetStateAction<string | null>>
 }) => {
@@ -426,7 +426,25 @@ const StudentAttendance = ({ activeSession }: { activeSession: string | null }) 
 export default function AttendancePage() {
     const { role } = useUser()
     const [verifications, setVerifications] = useState(initialFaceVerificationRequests);
-    const [activeSession, setActiveSession] = useState<string | null>(null);
+    
+    // Use sessionStorage to persist the active session across role changes in the demo
+    const [activeSession, setActiveSession] = useState<string | null>(() => {
+        if (typeof window !== 'undefined') {
+            return sessionStorage.getItem('activeSession');
+        }
+        return null;
+    });
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            if (activeSession) {
+                sessionStorage.setItem('activeSession', activeSession);
+            } else {
+                sessionStorage.removeItem('activeSession');
+            }
+        }
+    }, [activeSession]);
+
 
     return (
         <div className="flex flex-col gap-4 py-4">
