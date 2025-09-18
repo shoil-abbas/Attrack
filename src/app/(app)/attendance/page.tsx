@@ -423,18 +423,21 @@ export default function AttendancePage() {
     return (
         <div className="flex flex-col gap-4 py-4">
             <h1 className="text-2xl font-bold">Attendance</h1>
-            {role === 'teacher' ? (
+            
+            {/* Always render both and control visibility with CSS */}
+            {/* This ensures state is shared and updates are reflected across roles */}
+            <div className={role !== 'teacher' ? 'hidden' : ''}>
                 <TeacherAttendance 
                     verifications={verifications} 
                     setVerifications={setVerifications}
                     activeSession={activeSession}
                     setActiveSession={setActiveSession} 
                 />
-            ) : (
+            </div>
+            
+            <div className={role !== 'student' ? 'hidden' : ''}>
                 <StudentAttendance activeSession={activeSession} />
-            )}
+            </div>
         </div>
     )
 }
-
-    
