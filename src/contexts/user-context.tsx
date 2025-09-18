@@ -24,8 +24,9 @@ const dummyTokens = {
 
 export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [role, setRoleState] = useState<Role>(() => {
-    const savedRole = Cookies.get('userRole');
-    return (savedRole as Role) || 'teacher';
+    // On initial load, try to get the role from cookies.
+    // If it doesn't exist, it will be undefined, and we'll set a default later.
+    return (Cookies.get('userRole') as Role) || 'teacher';
   });
 
   const setRole = (newRole: Role) => {
@@ -37,12 +38,13 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
+    // This effect runs once on mount to synchronize the state with the cookie
+    // or set a default if no cookie exists.
     const savedRole = Cookies.get('userRole');
-    if (savedRole && savedRole !== role) {
+    if (savedRole) {
       setRole(savedRole as Role);
-    } else if (!savedRole) {
-      // If no role is saved, set the default
-      setRole('teacher');
+    } else {
+      setRole('teacher'); // Set default role if no cookie is found
     }
   }, []);
 

@@ -49,7 +49,7 @@ async function getDbCollections() {
     const db = client.db("attendance-app");
     return {
         attendanceAttestations: db.collection('attendance_attestations'),
-        classes: db.collection<Class>('classes'),
+        classes: db.collection('classes'),
         nonces: db.collection('nonces'),
         users: db.collection('users'),
     };
@@ -191,7 +191,7 @@ export async function POST(request: Request) {
         const { classes, users, attendanceAttestations } = await getDbCollections();
         
         const [classInfo, userInfo] = await Promise.all([
-            classes.findOne({ _id: new ObjectId(payload.classId) }),
+            classes.findOne({ id: payload.classId }), // Match by string 'id' field
             users.findOne({ id: uid }), // Find user by Firebase UID ('id' field)
         ]);
 
@@ -220,7 +220,7 @@ export async function POST(request: Request) {
         // --- Create and Store Attestation ---
         const attendanceRecord = {
             studentId: userInfo._id, // Store user's MongoDB ObjectId
-            classId: new ObjectId(payload.classId),
+            classId: new ObjectId(classInfo._id),
             timestamp: new Date(payload.timestamp),
             status: finalStatus,
             face_pass,
