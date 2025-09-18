@@ -37,3 +37,49 @@ Each class can be configured with a `geofence` in the database, consisting of:
 - **Radius (`radiusMeters`)**: This should be set based on the physical size of your campus or building. A typical starting value might be **30-50 meters**. For a large campus, you might increase this, but a smaller value is more secure.
 - **Accuracy (`accuracy`)**: The validation logic accounts for the device's reported location accuracy. The check is `distance <= radius + accuracy`.
 - **Poor Accuracy Fallback**: If a device reports very poor accuracy (e.g., > 60 meters), the server may reject the check, and the client application should fall back to a different attendance method like QR code scanning. This prevents users from spoofing their location from far away with low accuracy.
+
+## Wi-Fi Fingerprint Validation
+
+For indoor location verification, the system can use Wi-Fi fingerprinting. This method compares the signal strength of nearby Wi-Fi access points (APs) to a pre-calibrated map of the classroom.
+
+### How It Works
+
+1.  **Calibration**: An administrator uses a tool to walk around a classroom and collect Wi-Fi scan data at multiple points. This process creates a "fingerprint" of what the Wi-Fi environment looks like at each point in the room. This data includes a master list of all visible APs (`apList`) and the average signal strengths (`RSSI`) at each surveyed point. This calibration data is uploaded by an admin.
+2.  **Verification**: When a student attempts to check in, their device performs a Wi-Fi scan and sends the results (a list of BSSIDs and their RSSI values) to the server.
+3.  **Scoring**: The server uses a k-Nearest Neighbors (k-NN) algorithm to compare the student's scan to the stored fingerprints. It calculates a `wifi_score` (from 0.0 to 1.0) indicating how closely the student's location matches the calibrated classroom locations.
+
+### Calibration Data Format
+
+An admin must upload a JSON object to the `/api/wifi-fingerprint` endpoint with the following structure:
+
+```json
+{
+  "classId": "your_class_id",
+  "apList": ["bssid_1", "bssid_2", "bssid_3", "..."],
+  "maxDistance": 100,
+  "fingerprints": [
+    {
+      "pointId": "point_1",
+      "avgReadings": {
+        "bssid_1": -55,
+        "bssid_2": -65
+      },
+      "samplesCount": 20
+    },
+    {
+      "pointId": "point_2",
+      "avgReadings": {
+        "bssid_1": -58,
+        "bssid_3": -72
+      },
+      "samplesCount": 20
+    }
+  ]
+}
+```
+
+-   `apList`: An ordered array of all unique BSSIDs found during calibration. This list determines the order for the vectors used in distance calculations.
+-   `maxDistance`: A normalization parameter. The score is calculated as `1 - min(avgDistance, maxDistance) / maxDistance`. A good starting value is `100`.
+-   `fingerprints`: An array of calibrated data points. `avgReadings` maps a BSSID to its average RSSI value at that point.
+
+Only BSSIDs present in the `apList` will be used in calculations.

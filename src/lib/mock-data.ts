@@ -1,4 +1,5 @@
 
+
 export type Student = {
   id: string;
   name: string;
@@ -14,6 +15,12 @@ export type Admin = {
   name: string;
 }
 
+export type WifiFingerprint = {
+  pointId: string;
+  avgReadings: { [bssid: string]: number };
+  samplesCount: number;
+};
+
 export type Class = {
   id: string;
   name: string;
@@ -27,6 +34,11 @@ export type Class = {
     lng: number;
     radiusMeters: number;
   };
+  wifiFingerprint?: {
+    apList: string[];
+    fingerprints: WifiFingerprint[];
+    maxDistance: number; // For score normalization
+  };
 };
 
 export type AttendanceRecord = {
@@ -35,7 +47,7 @@ export type AttendanceRecord = {
   class: Class;
   date: string;
   status: 'Present' | 'Absent' | 'Late';
-  method: 'QR' | 'Face' | 'Manual' | 'Bluetooth';
+  method: 'QR' | 'Face' | 'Manual' | 'Bluetooth' | 'Geo' | 'WiFi';
 };
 
 export type Task = {
@@ -48,7 +60,7 @@ export type Task = {
 };
 
 export type FaceVerificationRequest = {
-  id: string;
+  id:string;
   student: Student;
   photoDataUri: string;
   location: { lat: number; lon: number };
@@ -79,6 +91,14 @@ export const classes: Class[] = [
     schedule: 'Mon, Wed, Fri 10:00 AM',
     level: 'Intermediate',
     geofence: { lat: 34.0522, lng: -118.2437, radiusMeters: 50 },
+    wifiFingerprint: {
+      apList: ["aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:02", "aa:bb.cc:dd:ee:03"],
+      fingerprints: [
+        { pointId: "p1", avgReadings: { "aa:bb:cc:dd:ee:01": -55, "aa:bb:cc:dd:ee:02": -65, "aa:bb.cc:dd:ee:03": -75 }, samplesCount: 10 },
+        { pointId: "p2", avgReadings: { "aa:bb:cc:dd:ee:01": -58, "aa:bb:cc:dd:ee:02": -62, "aa:bb.cc:dd:ee:03": -78 }, samplesCount: 10 },
+      ],
+      maxDistance: 100, // For score normalization
+    }
   },
   {
     id: 'c2',
@@ -109,14 +129,14 @@ export const attendance: AttendanceRecord[] = [
   { id: 'a4', student: students[3], class: classes[1], date: '2024-05-21', status: 'Present', method: 'QR' },
   { id: 'a5', student: students[4], class: classes[1], date: '2024-05-21', status: 'Late', method: 'Manual' },
   { id: 'a6', student: students[0], class: classes[2], date: '2024-05-22', status: 'Present', method: 'Face' },
-  { id: 'a7', student: students[0], class: classes[0], date: '2024-05-27', status: 'Absent', method: 'Manual' },
+  { id: 'a7', student: students[0], class: classes[0], date: '2024-05-27', status: 'Present', method: 'QR' },
   { id: 'a8', student: students[0], class: classes[1], date: '2024-05-28', status: 'Present', method: 'QR' },
   { id: 'a9', student: students[0], class: classes[2], date: '2024-05-29', status: 'Present', method: 'Face' },
 ];
 
 export const tasks: Task[] = [
   { id: 'task1', title: 'Assignment 1', description: 'Complete Chapter 5 exercises.', dueDate: '2024-06-05', class: classes[0], isCompleted: false },
-  { id: 'task2', title: 'Assignment 2', description: 'Write a 500-word essay on the fall of the Roman Empire.', dueDate: '2024-06-07', class: classes[1], isCompleted: true },
+  { id: 'task2', title: 'Assignment 2', description: 'Solve ten pattern problems.', dueDate: '2024-06-07', class: classes[1], isCompleted: true },
   { id: 'task3', title: 'Assignment 3', description: 'Lab Report: Projectile Motion', dueDate: '2024-06-03', class: classes[2], isCompleted: false },
 ];
 
