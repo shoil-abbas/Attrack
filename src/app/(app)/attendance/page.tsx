@@ -225,8 +225,15 @@ const StudentAttendance = ({ activeSession }: { activeSession: string | null }) 
     const [isVerifying, setIsVerifying] = useState<string | null>(null); // Store classId being verified
     const [verificationStatus, setVerificationStatus] = useState<'pending' | 'success' | 'error' | null>(null);
     const [finalStatus, setFinalStatus] = useState<string | null>(null);
+    const [studentClasses, setStudentClasses] = useState<Class[]>([]);
 
-    const studentClasses = classes.filter(c => c.students.some(s => s.id === user.id));
+    useEffect(() => {
+        // This logic correctly finds the classes a student is enrolled in from the mock data.
+        const enrolledClasses = classes.filter(c => 
+            c.students.some(s => s.id === user.id)
+        );
+        setStudentClasses(enrolledClasses);
+    }, [user.id]);
 
     const startMultiFactorAuth = async (classId: string) => {
         setIsVerifying(classId);
