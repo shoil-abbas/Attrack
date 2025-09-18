@@ -1,12 +1,8 @@
-
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { QRCodeSVG } from 'qrcode.react'
-import jsQR from 'jsqr'
 import {
   Camera,
-  QrCode,
   MapPin,
   Clock,
   Check,
@@ -51,14 +47,6 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { useUser } from '@/contexts/user-context'
 import { classes, attendance, students, faceVerificationRequests as initialFaceVerificationRequests, FaceVerificationRequest, Class } from '@/lib/mock-data'
 import { useToast } from '@/hooks/use-toast'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog"
 import Cookies from 'js-cookie'
 
 
@@ -75,8 +63,6 @@ const TeacherAttendance = ({
 }) => {
     const { toast } = useToast()
     const [selectedClass, setSelectedClass] = useState<string | null>(null)
-    const [attendanceMethod, setAttendanceMethod] = useState<'qr' | 'face' | null>(null)
-    const [sessionQrValue, setSessionQrValue] = useState<string | null>(null)
 
     const handleVerification = (id: string, status: 'approved' | 'rejected') => {
         setVerifications(verifications.map(v => v.id === id ? {...v, status} : v));
@@ -89,18 +75,11 @@ const TeacherAttendance = ({
     const handleStartSession = () => {
         if(selectedClass) {
             setActiveSession(selectedClass);
-            const sessionValue = JSON.stringify({
-                classId: selectedClass,
-                timestamp: Date.now(),
-            });
-            setSessionQrValue(sessionValue);
         }
     }
     
     const handleEndSession = () => {
         setActiveSession(null); 
-        setAttendanceMethod(null);
-        setSessionQrValue(null);
     }
 
     const currentClass = classes.find(c => c.id === selectedClass);
@@ -117,7 +96,7 @@ const TeacherAttendance = ({
                  <Card>
                     <CardHeader>
                         <CardTitle>Take Attendance</CardTitle>
-                        <CardDescription>Start a session to record student attendance.</CardDescription>
+                        <CardDescription>Start a session to record student attendance via multi-factor authentication.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         {!activeSession ? (
@@ -142,39 +121,14 @@ const TeacherAttendance = ({
                                     <h3 className="text-lg font-semibold">{classes.find(c => c.id === activeSession)?.name} Session</h3>
                                      <Button variant="outline" size="sm" onClick={handleEndSession}>End Session</Button>
                                  </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <Button variant={attendanceMethod === 'qr' ? 'default' : 'outline'} size="lg" className="h-auto py-4" onClick={() => setAttendanceMethod('qr')}>
-                                        <div className="flex flex-col items-center gap-2">
-                                            <QrCode className="w-8 h-8"/>
-                                            <span>QR Code</span>
-                                        </div>
-                                    </Button>
-                                    <Button variant={attendanceMethod === 'face' ? 'default' : 'outline'} size="lg" className="h-auto py-4" onClick={() => setAttendanceMethod('face')}>
-                                        <div className="flex flex-col items-center gap-2">
-                                            <Camera className="w-8 h-8"/>
-                                            <span>Multi-Factor</span>
-                                        </div>
-                                    </Button>
-                                </div>
-                                {attendanceMethod === 'qr' && sessionQrValue && (
-                                    <Card className="flex flex-col items-center p-6 bg-secondary">
-                                        <CardTitle>Scan to Join</CardTitle>
-                                        <CardDescription>Students can scan this QR code to mark attendance.</CardDescription>
-                                        <div className="p-4 my-4 bg-white rounded-lg">
-                                          <QRCodeSVG value={sessionQrValue} size={256} />
-                                        </div>
-                                    </Card>
-                                )}
-                                {attendanceMethod === 'face' && (
-                                     <Card className="p-4">
-                                       <CardTitle className="mb-2">Live Verification</CardTitle>
-                                       <CardDescription className="mb-4">System is live. Students can now use the multi-factor attendance option on their devices.</CardDescription>
-                                       <div className="text-center py-8">
-                                            <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
-                                            <p className="text-muted-foreground">Waiting for student check-ins...</p>
-                                       </div>
-                                    </Card>
-                                )}
+                                 <Card className="p-4">
+                                   <CardTitle className="mb-2">Live Verification Active</CardTitle>
+                                   <CardDescription className="mb-4">The system is live. Students can now use the multi-factor attendance option on their devices.</CardDescription>
+                                   <div className="text-center py-8">
+                                        <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
+                                        <p className="text-muted-foreground">Waiting for student check-ins...</p>
+                                   </div>
+                                </Card>
                             </div>
                         )}
                     </CardContent>
@@ -268,109 +222,11 @@ const TeacherAttendance = ({
 const StudentAttendance = ({ activeSession }: { activeSession: string | null }) => {
     const { toast } = useToast();
     const { user } = useUser();
-    const [isScanning, setIsScanning] = useState(false);
     const [isVerifying, setIsVerifying] = useState<string | null>(null); // Store classId being verified
-    const [verificationStatus, setVerificationStatus] = useState<'pending' | 'success' | 'failed' | 'error' | null>(null);
+    const [verificationStatus, setVerificationStatus] = useState<'pending' | 'success' | 'error' | null>(null);
     const [finalStatus, setFinalStatus] = useState<string | null>(null);
 
-    const videoRef = useRef<HTMLVideoElement>(null);
-    const canvasRef = useRef<HTMLCanvasElement>(null);
-    const requestRef = useRef<number>();
-
     const studentClasses = classes.filter(c => c.students.some(s => s.id === user.id));
-
-    const startScan = async () => {
-        setIsScanning(true);
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-            if (videoRef.current) {
-                videoRef.current.srcObject = stream;
-                videoRef.current.setAttribute("playsinline", "true"); 
-                await videoRef.current.play();
-                requestRef.current = requestAnimationFrame(tick);
-            }
-        } catch (err) {
-            console.error("Error accessing camera: ", err);
-            handleScanError("Could not access camera. Please check permissions.");
-        }
-    };
-
-    const stopScan = () => {
-        if (videoRef.current && videoRef.current.srcObject) {
-            const stream = videoRef.current.srcObject as MediaStream;
-            stream.getTracks().forEach(track => track.stop());
-            videoRef.current.srcObject = null;
-        }
-        if (requestRef.current) {
-            cancelAnimationFrame(requestRef.current);
-        }
-        setIsScanning(false);
-    };
-
-    const tick = () => {
-        if (videoRef.current && videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA && canvasRef.current) {
-            const video = videoRef.current;
-            const canvas = canvasRef.current;
-            const context = canvas.getContext("2d");
-
-            if (context) {
-                canvas.height = video.videoHeight;
-                canvas.width = video.videoWidth;
-                context.drawImage(video, 0, 0, canvas.width, canvas.height);
-                const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-                const code = jsQR(imageData.data, imageData.width, imageData.height, {
-                    inversionAttempts: "dontInvert",
-                });
-
-                if (code && code.data) {
-                    handleScanSuccess(code.data);
-                    return; 
-                }
-            }
-        }
-        requestRef.current = requestAnimationFrame(tick);
-    };
-    
-    useEffect(() => {
-        return () => {
-            if (requestRef.current) {
-                cancelAnimationFrame(requestRef.current);
-            }
-        };
-    }, []);
-
-
-    const handleScanSuccess = (scannedData: string | null) => {
-        stopScan();
-
-        if (!scannedData) {
-            handleScanError("No data found in QR code.");
-            return;
-        }
-        
-        try {
-            const data = JSON.parse(scannedData);
-            if (data.classId && data.timestamp) {
-                toast({
-                    title: "Attendance Marked!",
-                    description: "You have been successfully marked as present.",
-                });
-            } else {
-                throw new Error("Invalid QR code data");
-            }
-        } catch (e) {
-            handleScanError("The scanned QR code is not a valid attendance code.");
-        }
-    };
-
-    const handleScanError = (errorMessage: string) => {
-        stopScan();
-        toast({
-            title: "Scan Failed",
-            description: errorMessage,
-            variant: "destructive",
-        });
-    };
 
     const startMultiFactorAuth = async (classId: string) => {
         setIsVerifying(classId);
@@ -453,7 +309,8 @@ const StudentAttendance = ({ activeSession }: { activeSession: string | null }) 
                 variant: "destructive",
             });
         } finally {
-            setIsVerifying(null);
+            // Keep status displayed, so don't reset isVerifying
+            // setIsVerifying(null);
         }
     };
 
@@ -495,14 +352,10 @@ const StudentAttendance = ({ activeSession }: { activeSession: string | null }) 
             <Card>
                 <CardHeader>
                     <CardTitle>Join Session</CardTitle>
-                    <CardDescription>Join your class session using one of the methods below.</CardDescription>
+                    <CardDescription>When a session is active for one of your classes, you can join below.</CardDescription>
                 </CardHeader>
-                <CardContent className="grid md:grid-cols-2 gap-4">
-                    <Button size="lg" className="h-24" onClick={startScan} disabled={isScanning || !!isVerifying}>
-                        <QrCode className="mr-2 h-6 w-6" /> Scan QR Code
-                    </Button>
-                    <div className="space-y-2">
-                        <p className="text-sm font-medium text-muted-foreground">Or join an active session:</p>
+                <CardContent className="space-y-2">
+                        <p className="text-sm font-medium text-muted-foreground">Join an active session:</p>
                         {studentClasses.map(c => (
                              <div key={c.id}>
                                 <Button 
@@ -513,7 +366,7 @@ const StudentAttendance = ({ activeSession }: { activeSession: string | null }) 
                                     disabled={activeSession !== c.id || !!isVerifying}
                                 >
                                     {isVerifying === c.id ? (
-                                        <Loader2 className="mr-2 h-6 w-6 animate-spin" />
+                                        <Loader2 className="mr-4 h-6 w-6 animate-spin" />
                                     ) : (
                                         <Camera className="mr-4 h-6 w-6" />
                                     )}
@@ -526,8 +379,6 @@ const StudentAttendance = ({ activeSession }: { activeSession: string | null }) 
                             </div>
                         ))}
                          {studentClasses.length === 0 && <p className="text-sm text-muted-foreground">You are not enrolled in any classes.</p>}
-                    </div>
-
                 </CardContent>
             </Card>
             <Card>
@@ -559,24 +410,6 @@ const StudentAttendance = ({ activeSession }: { activeSession: string | null }) 
                     </Table>
                 </CardContent>
             </Card>
-
-            <Dialog open={isScanning} onOpenChange={(open) => !open && stopScan()}>
-                <DialogContent className="sm:max-w-[425px]">
-                    <DialogHeader>
-                        <DialogTitle>Scan QR Code</DialogTitle>
-                        <DialogDescription>
-                            Point your camera at the QR code displayed by the teacher.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-muted">
-                        <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
-                        <canvas ref={canvasRef} className="hidden" />
-                    </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={stopScan}>Cancel</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
         </div>
     )
 }
@@ -603,3 +436,5 @@ export default function AttendancePage() {
         </div>
     )
 }
+
+    
