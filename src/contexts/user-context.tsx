@@ -15,6 +15,13 @@ interface UserContextType {
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
+// Dummy tokens for demonstration. In a real app, these would be fetched from your auth provider.
+const dummyTokens = {
+    teacher: 'dummy-teacher-token',
+    student: 'dummy-student-token',
+    admin: 'dummy-admin-token',
+};
+
 export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [role, setRoleState] = useState<Role>(() => {
     const savedRole = Cookies.get('userRole');
@@ -23,7 +30,10 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
   const setRole = (newRole: Role) => {
     setRoleState(newRole);
-    Cookies.set('userRole', newRole, { expires: 7 }); // Cookie expires in 7 days
+    Cookies.set('userRole', newRole, { expires: 7 });
+    // In a real app, you would get this token from Firebase Auth after login
+    // For this demo, we'll use a dummy token.
+    Cookies.set('firebaseIdToken', dummyTokens[newRole], { expires: 7 });
   };
 
   useEffect(() => {
@@ -31,7 +41,11 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     if (savedRole && savedRole !== role) {
       setRoleState(savedRole as Role);
     }
-  }, []);
+    // Set the initial token if it's not already there
+    if (!Cookies.get('firebaseIdToken')) {
+        Cookies.set('firebaseIdToken', dummyTokens[role], { expires: 7 });
+    }
+  }, [role]);
 
   const user = useMemo(() => {
     switch (role) {
@@ -50,7 +64,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     setRole,
     name: user.name,
     email: user.email,
-    user: user as Omit<Student, 'avatar'>, // Cast is safe for student role, others will have to be handled where used
+    user: user as Omit<Student, 'avatar'>,
   };
 
   return (
