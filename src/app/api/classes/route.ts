@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server';
 import clientPromise from '@/lib/mongodb';
 import { classes as mockClasses } from '@/lib/mock-data';
 
-export async function GET() {
-   try {
+async function getClassesCollection() {
     const client = await clientPromise;
     const db = client.db("attendance-app");
-    
-    const classesCollection = db.collection('classes');
+    return db.collection('classes');
+}
+
+export async function GET() {
+   try {
+    const classesCollection = await getClassesCollection();
 
     // Seed data if collection is empty
     const count = await classesCollection.countDocuments();

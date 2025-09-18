@@ -4,13 +4,16 @@ import clientPromise from '@/lib/mongodb';
 import { students, teachers } from '@/lib/mock-data';
 import { z } from 'zod';
 
-export async function GET() {
-  try {
+async function getUsersCollection() {
     const client = await clientPromise;
     const db = client.db("attendance-app");
-    
-    const usersCollection = db.collection('users');
+    return db.collection('users');
+}
 
+export async function GET() {
+  try {
+    const usersCollection = await getUsersCollection();
+    
     // Seed data if collection is empty
     const count = await usersCollection.countDocuments();
     if (count === 0) {
@@ -40,9 +43,7 @@ export async function POST(request: Request) {
         const body = await request.json();
         const { name, role } = addUserSchema.parse(body);
 
-        const client = await clientPromise;
-        const db = client.db("attendance-app");
-        const usersCollection = db.collection('users');
+        const usersCollection = await getUsersCollection();
 
         const newUser = {
             id: `${role.toLowerCase().charAt(0)}${Date.now()}`,
