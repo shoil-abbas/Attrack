@@ -49,7 +49,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { useUser } from '@/contexts/user-context'
-import { classes, attendance, students, faceVerificationRequests as initialFaceVerificationRequests, FaceVerificationRequest } from '@/lib/mock-data'
+import { classes, attendance, students, faceVerificationRequests as initialFaceVerificationRequests, FaceVerificationRequest, Class } from '@/lib/mock-data'
 import { useToast } from '@/hooks/use-toast'
 import {
   Dialog,
@@ -62,10 +62,19 @@ import {
 import Cookies from 'js-cookie'
 
 
-const TeacherAttendance = ({ verifications, setVerifications }: { verifications: FaceVerificationRequest[], setVerifications: React.Dispatch<React.SetStateAction<FaceVerificationRequest[]>> }) => {
+const TeacherAttendance = ({ 
+    verifications, 
+    setVerifications,
+    activeSession,
+    setActiveSession 
+}: { 
+    verifications: FaceVerificationRequest[], 
+    setVerifications: React.Dispatch<React.SetStateAction<FaceVerificationRequest[]>>,
+    activeSession: string | null,
+    setActiveSession: React.Dispatch<React.SetStateAction<string | null>>
+}) => {
     const { toast } = useToast()
     const [selectedClass, setSelectedClass] = useState<string | null>(null)
-    const [sessionStarted, setSessionStarted] = useState(false)
     const [attendanceMethod, setAttendanceMethod] = useState<'qr' | 'face' | null>(null)
     const [sessionQrValue, setSessionQrValue] = useState<string | null>(null)
 
@@ -79,7 +88,7 @@ const TeacherAttendance = ({ verifications, setVerifications }: { verifications:
 
     const handleStartSession = () => {
         if(selectedClass) {
-            setSessionStarted(true)
+            setActiveSession(selectedClass);
             const sessionValue = JSON.stringify({
                 classId: selectedClass,
                 timestamp: Date.now(),
@@ -89,7 +98,7 @@ const TeacherAttendance = ({ verifications, setVerifications }: { verifications:
     }
     
     const handleEndSession = () => {
-        setSessionStarted(false); 
+        setActiveSession(null); 
         setAttendanceMethod(null);
         setSessionQrValue(null);
     }
@@ -111,7 +120,7 @@ const TeacherAttendance = ({ verifications, setVerifications }: { verifications:
                         <CardDescription>Start a session to record student attendance.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        {!sessionStarted ? (
+                        {!activeSession ? (
                             <div className="flex flex-col sm:flex-row gap-4 items-center">
                                 <Select onValueChange={setSelectedClass}>
                                     <SelectTrigger className="w-full sm:w-[280px]">
@@ -130,7 +139,7 @@ const TeacherAttendance = ({ verifications, setVerifications }: { verifications:
                         ) : (
                             <div className="space-y-4">
                                  <div className="flex items-center justify-between">
-                                    <h3 className="text-lg font-semibold">{currentClass?.name} Session</h3>
+                                    <h3 className="text-lg font-semibold">{classes.find(c => c.id === activeSession)?.name} Session</h3>
                                      <Button variant="outline" size="sm" onClick={handleEndSession}>End Session</Button>
                                  </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -256,19 +265,19 @@ const TeacherAttendance = ({ verifications, setVerifications }: { verifications:
     )
 }
 
-const StudentAttendance = ({ setVerifications }: { setVerifications: React.Dispatch<React.SetStateAction<FaceVerificationRequest[]>> }) => {
+const StudentAttendance = ({ activeSession }: { activeSession: string | null }) => {
     const { toast } = useToast();
     const { user } = useUser();
     const [isScanning, setIsScanning] = useState(false);
-    const [isVerifying, setIsVerifying] = useState(false);
+    const [isVerifying, setIsVerifying] = useState<string | null>(null); // Store classId being verified
     const [verificationStatus, setVerificationStatus] = useState<'pending' | 'success' | 'failed' | 'error' | null>(null);
     const [finalStatus, setFinalStatus] = useState<string | null>(null);
-    const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
-
 
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const requestRef = useRef<number>();
+
+    const studentClasses = classes.filter(c => c.students.some(s => s.id === user.id));
 
     const startScan = async () => {
         setIsScanning(true);
@@ -363,13 +372,8 @@ const StudentAttendance = ({ setVerifications }: { setVerifications: React.Dispa
         });
     };
 
-    const startMultiFactorAuth = async () => {
-        if (!selectedClassId) {
-            toast({ title: "Error", description: "Please select a class first.", variant: "destructive" });
-            return;
-        }
-
-        setIsVerifying(true);
+    const startMultiFactorAuth = async (classId: string) => {
+        setIsVerifying(classId);
         setVerificationStatus('pending');
         setFinalStatus(null);
 
@@ -412,7 +416,7 @@ const StudentAttendance = ({ setVerifications }: { setVerifications: React.Dispa
 
             // 2. Call Validation Endpoint
             const validationPayload = {
-                classId: selectedClassId,
+                classId: classId,
                 nonce,
                 timestamp: Date.now(),
                 face: faceData,
@@ -449,41 +453,37 @@ const StudentAttendance = ({ setVerifications }: { setVerifications: React.Dispa
                 variant: "destructive",
             });
         } finally {
-            setIsVerifying(false);
+            setIsVerifying(null);
         }
     };
 
 
-    const renderVerificationStatus = () => {
+    const renderVerificationStatus = (c: Class) => {
+        if (isVerifying !== c.id) return null;
+
         if (verificationStatus === 'success' && finalStatus) {
             const isPresent = finalStatus === 'present';
             return (
-                 <CardFooter>
-                    <div className={`w-full text-center p-4 rounded-lg ${isPresent ? 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-200' : 'bg-yellow-100 dark:bg-yellow-900/50 text-yellow-800 dark:text-yellow-200'}`}>
-                        {isPresent ? <CheckCircle className="w-6 h-6 inline-block mr-2" /> : <AlertTriangle className="w-6 h-6 inline-block mr-2" />}
-                        Attendance Status: <span className="font-bold capitalize">{finalStatus}</span>
-                    </div>
-                </CardFooter>
+                 <div className={`w-full text-center p-2 mt-2 rounded-lg text-sm ${isPresent ? 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-200' : 'bg-yellow-100 dark:bg-yellow-900/50 text-yellow-800 dark:text-yellow-200'}`}>
+                    {isPresent ? <CheckCircle className="w-4 h-4 inline-block mr-2" /> : <AlertTriangle className="w-4 h-4 inline-block mr-2" />}
+                    Status: <span className="font-bold capitalize">{finalStatus}</span>
+                </div>
             );
         }
         if (verificationStatus === 'pending') {
              return (
-                <CardFooter>
-                    <div className="w-full text-center p-4 bg-blue-100 dark:bg-blue-900/50 rounded-lg text-blue-800 dark:text-blue-200">
-                       <Loader2 className="w-6 h-6 inline-block mr-2 animate-spin" />
-                        Verifying attendance...
-                    </div>
-                </CardFooter>
+                <div className="w-full text-center p-2 mt-2 bg-blue-100 dark:bg-blue-900/50 rounded-lg text-blue-800 dark:text-blue-200 text-sm">
+                   <Loader2 className="w-4 h-4 inline-block mr-2 animate-spin" />
+                    Verifying...
+                </div>
             );
         }
         if (verificationStatus === 'error') {
              return (
-                <CardFooter>
-                    <div className="w-full text-center p-4 bg-red-100 dark:bg-red-900/50 rounded-lg text-red-800 dark:text-red-200">
-                        <XCircle className="w-6 h-6 inline-block mr-2" />
-                        An error occurred during verification. Please try again.
-                    </div>
-                </CardFooter>
+                <div className="w-full text-center p-2 mt-2 bg-red-100 dark:bg-red-900/50 rounded-lg text-red-800 dark:text-red-200 text-sm">
+                    <XCircle className="w-4 h-4 inline-block mr-2" />
+                    Error. Please try again.
+                </div>
             );
         }
         return null;
@@ -491,74 +491,75 @@ const StudentAttendance = ({ setVerifications }: { setVerifications: React.Dispa
 
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-3 space-y-6">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Join Session</CardTitle>
-                        <CardDescription>Join your class session using one of the methods below.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="grid md:grid-cols-2 gap-4">
-                        <Button size="lg" className="h-24" onClick={startScan} disabled={isScanning || isVerifying}>
-                            <QrCode className="mr-2 h-6 w-6" /> Scan QR Code
-                        </Button>
-                        <div className="flex flex-col gap-2">
-                             <Select onValueChange={setSelectedClassId} disabled={isVerifying}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="1. Select Class" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {classes.map(c => (
-                                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <Button size="lg" className="h-24" variant="secondary" onClick={startMultiFactorAuth} disabled={!selectedClassId || isVerifying}>
-                                {isVerifying ? (
-                                    <>
-                                    <Loader2 className="mr-2 h-6 w-6 animate-spin" />
-                                    Processing...
-                                    </>
-                                ) : (
-                                     <>
-                                    <Camera className="mr-2 h-6 w-6" /> 2. Use Multi-Factor
-                                    </>
-                                )}
-                            </Button>
-                        </div>
-                    </CardContent>
-                    {renderVerificationStatus()}
-                </Card>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Attendance History</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Class</TableHead>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead className="text-right">Method</TableHead>
+        <div className="space-y-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Join Session</CardTitle>
+                    <CardDescription>Join your class session using one of the methods below.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid md:grid-cols-2 gap-4">
+                    <Button size="lg" className="h-24" onClick={startScan} disabled={isScanning || !!isVerifying}>
+                        <QrCode className="mr-2 h-6 w-6" /> Scan QR Code
+                    </Button>
+                    <div className="space-y-2">
+                        <p className="text-sm font-medium text-muted-foreground">Or join an active session:</p>
+                        {studentClasses.map(c => (
+                             <div key={c.id}>
+                                <Button 
+                                    size="lg" 
+                                    className="h-20 w-full justify-start" 
+                                    variant="secondary" 
+                                    onClick={() => startMultiFactorAuth(c.id)}
+                                    disabled={activeSession !== c.id || !!isVerifying}
+                                >
+                                    {isVerifying === c.id ? (
+                                        <Loader2 className="mr-2 h-6 w-6 animate-spin" />
+                                    ) : (
+                                        <Camera className="mr-4 h-6 w-6" />
+                                    )}
+                                    <div className="text-left">
+                                        <p>{c.name}</p>
+                                        <p className="text-xs font-normal">{activeSession === c.id ? 'Session Active - Join Now' : 'Session Inactive'}</p>
+                                    </div>
+                                </Button>
+                                {renderVerificationStatus(c)}
+                            </div>
+                        ))}
+                         {studentClasses.length === 0 && <p className="text-sm text-muted-foreground">You are not enrolled in any classes.</p>}
+                    </div>
+
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Attendance History</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Class</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead className="text-right">Method</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {attendance.filter(a => a.student.id === user.id).slice(0, 3).map(att => (
+                                <TableRow key={att.id}>
+                                    <TableCell>{att.class.name}</TableCell>
+                                    <TableCell>{att.date}</TableCell>
+                                    <TableCell>
+                                        <Badge variant={att.status === 'Present' ? 'default' : 'destructive'}>{att.status}</Badge>
+                                    </TableCell>
+                                    <TableCell className="text-right">{att.method}</TableCell>
                                 </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {attendance.slice(0, 3).map(att => (
-                                    <TableRow key={att.id}>
-                                        <TableCell>{att.class.name}</TableCell>
-                                        <TableCell>{att.date}</TableCell>
-                                        <TableCell>
-                                            <Badge variant={att.status === 'Present' ? 'default' : 'destructive'}>{att.status}</Badge>
-                                        </TableCell>
-                                        <TableCell className="text-right">{att.method}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </CardContent>
-                </Card>
-            </div>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+
             <Dialog open={isScanning} onOpenChange={(open) => !open && stopScan()}>
                 <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader>
@@ -584,12 +585,21 @@ const StudentAttendance = ({ setVerifications }: { setVerifications: React.Dispa
 export default function AttendancePage() {
     const { role } = useUser()
     const [verifications, setVerifications] = useState(initialFaceVerificationRequests);
+    const [activeSession, setActiveSession] = useState<string | null>(null);
 
     return (
         <div className="flex flex-col gap-4 py-4">
             <h1 className="text-2xl font-bold">Attendance</h1>
-            {role === 'teacher' ? <TeacherAttendance verifications={verifications} setVerifications={setVerifications} /> : <StudentAttendance setVerifications={setVerifications} />}
+            {role === 'teacher' ? (
+                <TeacherAttendance 
+                    verifications={verifications} 
+                    setVerifications={setVerifications}
+                    activeSession={activeSession}
+                    setActiveSession={setActiveSession} 
+                />
+            ) : (
+                <StudentAttendance activeSession={activeSession} />
+            )}
         </div>
     )
 }
-
