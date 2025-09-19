@@ -13,6 +13,14 @@ import {
 import { usePathname } from 'next/navigation'
 import { Button } from "@/components/ui/button"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
   SidebarProvider,
   Sidebar,
   SidebarHeader,
@@ -74,10 +82,40 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     <div className="w-full flex-1">
                         {/* Can add breadcrumbs here */}
                     </div>
-                    <Button variant="outline" size="icon" className="h-8 w-8">
-                        <Bell className="h-4 w-4" />
-                        <span className="sr-only">Toggle notifications</span>
-                    </Button>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="icon" className="h-8 w-8">
+                                <Bell className="h-4 w-4" />
+                                <span className="sr-only">Toggle notifications</span>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem>
+                                <div className="flex flex-col">
+                                    <p className="font-medium">New assignment graded</p>
+                                    <p className="text-xs text-muted-foreground">Your DAA assignment scored 95%.</p>
+                                </div>
+                            </DropdownMenuItem>
+                             <DropdownMenuItem>
+                                <div className="flex flex-col">
+                                    <p className="font-medium">Attendance marked</p>
+                                    <p className="text-xs text-muted-foreground">You were marked present for Python.</p>
+                                </div>
+                            </DropdownMenuItem>
+                             <DropdownMenuItem>
+                                <div className="flex flex-col">
+                                    <p className="font-medium">New Task Added</p>
+                                    <p className="text-xs text-muted-foreground">A new task was added for DBMS.</p>
+                                </div>
+                            </DropdownMenuItem>
+                             <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-center justify-center">
+                                View all notifications
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                     <UserNav />
                 </header>
                 <main className="flex-1 p-4 sm:px-6 sm:py-0 md:gap-8 overflow-y-auto">
