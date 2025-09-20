@@ -191,7 +191,7 @@ export async function POST(request: Request) {
         const { classes, users, attendanceAttestations } = await getDbCollections();
         
         const [classInfo, userInfo] = await Promise.all([
-            classes.findOne({ id: payload.classId }), // Match by string 'id' field
+            classes.findOne({ id: payload.classId }),
             users.findOne({ id: uid }), // Find user by Firebase UID ('id' field)
         ]);
 
