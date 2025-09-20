@@ -26,16 +26,14 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [role, setRoleState] = useState<Role>('teacher'); // Default to teacher
 
   const setRole = (newRole: Role) => {
-    setRoleState(newRole);
-    Cookies.set('userRole', newRole, { expires: 7 });
-    // In a real app, you would get this token from Firebase Auth after login
-    // For this demo, we'll use a dummy token.
-    Cookies.set('firebaseIdToken', dummyTokens[newRole], { expires: 7 });
+    if (['teacher', 'student', 'admin'].includes(newRole)) {
+        setRoleState(newRole);
+        Cookies.set('userRole', newRole, { expires: 7 });
+        Cookies.set('firebaseIdToken', dummyTokens[newRole], { expires: 7 });
+    }
   };
 
   useEffect(() => {
-    // This effect runs once on mount to synchronize the state with the cookie
-    // or set a default if no cookie exists.
     const savedRole = Cookies.get('userRole') as Role;
     if (savedRole && ['teacher', 'student', 'admin'].includes(savedRole)) {
       setRole(savedRole);
