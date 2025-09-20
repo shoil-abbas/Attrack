@@ -10,11 +10,8 @@ async function getUsersCollection() {
     return db.collection('users');
 }
 
-export async function GET() {
-  try {
+async function seedData() {
     const usersCollection = await getUsersCollection();
-    
-    // Seed data if collection is empty
     const count = await usersCollection.countDocuments();
     if (count === 0) {
       const allUsers = [
@@ -22,6 +19,18 @@ export async function GET() {
         ...students.map(s => ({...s, role: 'Student'})),
       ];
       await usersCollection.insertMany(allUsers);
+    }
+}
+
+
+export async function GET() {
+  try {
+    const usersCollection = await getUsersCollection();
+    
+    // Seed data if collection is empty and wait for it to finish
+    const count = await usersCollection.countDocuments();
+    if (count === 0) {
+      await seedData();
     }
 
     const allUsers = await usersCollection.find({}).toArray();
